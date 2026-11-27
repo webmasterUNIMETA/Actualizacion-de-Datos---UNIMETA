@@ -305,6 +305,7 @@ body.modo-correccion.correccion-abierta #formulario { display: block; }
 .nivel-calculado-rotulo { font-size: 12.5px; font-weight: 600; color: var(--color-texto-medio); }
 .nivel-calculado strong { font-size: 17px; color: var(--color-texto); }
 .nivel-calculado-nota { font-size: 12.5px; color: var(--color-texto-suave); }
+.nivel-calculado-aviso { font-size: 13px; font-weight: 600; color: var(--color-aviso); }
 .correccion #correccionCodigo { max-width: 220px; font-size: 20px; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
 .correccion #correccionDocumento { max-width: 320px; }
 .correccion .aviso { margin: 18px 0 0; }
@@ -1870,6 +1871,9 @@ body.modal-abierto { overflow: hidden; }
       <span class="nivel-calculado-rotulo">Nivel de formación más alto alcanzado</span>
       <strong id="nivelCalculado">Sin títulos graduados registrados</strong>
       <span class="nivel-calculado-nota">Se calcula solo, con los estudios en estado «Graduado». Los diplomados no cambian el nivel.</span>
+      <span class="nivel-calculado-aviso" id="nivelCalculadoAviso" hidden>¿Ya tiene algún título, por ejemplo su
+        bachillerato o su pregrado? Agréguelo también como «Graduado»: si solo registra lo que está cursando,
+        su nivel queda vacío.</span>
     </div>
 
     <div class="navegacion navegacion-formulario">
@@ -5961,7 +5965,9 @@ function pintarFormacion() {
   $('vacioFormacion').style.display = formacion.length ? 'none' : '';
   $('contadorFormacion').textContent = formacion.length === 0 ? 'Ningún estudio registrado'
     : (formacion.length === 1 ? '1 estudio registrado' : formacion.length + ' estudios registrados');
-  $('nivelCalculado').textContent = nivelMaximoCalculado() || 'Sin títulos graduados registrados';
+  var nivel = nivelMaximoCalculado();
+  $('nivelCalculado').textContent = nivel || 'Sin títulos graduados registrados';
+  $('nivelCalculadoAviso').hidden = !!nivel || !formacion.some(function (f) { return f.nivel && f.estado; });
 }
 
 /**
@@ -6572,7 +6578,18 @@ function validarPaso(n) {
       }
     }
 
-    ok = telefonoValido('celular', true) && ok;
+    if (telefonoValido('celular', true)) {
+      // En el informe de revisión aparecieron personas que escribieron su
+      // cédula en el celular. Estas dos reglas también están en Code.gs.
+      var cel = soloDigitos(valorDe('celular'));
+      if (cel === valorDe('numDocumento').replace(/[^0-9A-Za-z]/g, '')) {
+        ok = marcarError('celular', 'Escribió su número de documento. Digite su número de celular.') && ok;
+      } else if (cel.charAt(0) !== '3') {
+        ok = marcarError('celular', 'Los celulares en Colombia empiezan por 3. Revise el número.') && ok;
+      }
+    } else {
+      ok = false;
+    }
 
     var correo = valorDe('correo');
     if (!correoPermitidoCliente(correo)) {
